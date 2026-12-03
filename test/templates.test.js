@@ -44,6 +44,9 @@ for (const file of files) {
 		assert.match(overview, /\*\*n8n-nodes-ampost\*\* \(tested with \d+\.\d+\.\d+\)/, 'names the tested version');
 		assert.match(overview, /docs\.n8n\.io\/integrations\/community-nodes\/installation/, 'links the install guide');
 		assert.match(overview, /https:\/\/ampost\.io\/\?ref=n8n/, 'links ampost.io with ref=n8n');
+		// n8n verified the node on 2026-12-03 (0.2.0): no note may say it is unverified or self-hosted only.
+		assert.match(overview, /verified by n8n/, 'says the node is verified by n8n');
+		assert.doesNotMatch(overview, /until n8n verifies|not verified|needs self-hosted/i, 'no unverified or self-hosted-only claim');
 		const words = overview.split(/\s+/).length;
 		assert.ok(words >= 100 && words <= 300, `overview has ${words} words, n8n asks for 100-300`);
 		const working = workflow.nodes.length - stickies.length;
