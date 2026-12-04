@@ -14,7 +14,7 @@ No runtime dependencies. Built with [@n8n/node-cli](https://www.npmjs.com/packag
 
 ## Install
 
-The node is verified by n8n and comes to n8n Cloud soon; until then, install it on self-hosted n8n.
+The node is verified by n8n: on n8n Cloud, search for Ampost in the nodes panel and install it.
 
 In n8n (self-hosted, 1.x or 2.x): **Settings → Community nodes → Install**, enter
 `n8n-nodes-ampost`, tick the risk box and install. See n8n's
