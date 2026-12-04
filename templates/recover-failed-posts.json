@@ -1,0 +1,1008 @@
+{
+  "name": "Recover failed social media posts with Ampost, OpenAI, Google Sheets and Slack",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## Recover failed social posts automatically\n### Who it's for\nSocial media managers and agencies who publish through Ampost and don't want a failed post to go unnoticed until a client asks.\n\n### How it works\nAmpost already retries short outages by itself. When a post still fails on an account, the Ampost Trigger starts this workflow, which sorts the failure:\n- **Temporary** (rate limit, platform outage): waits, then retries that account, at most twice.\n- **Text the platform refused** (too long, duplicate): OpenAI rewrites it within the platform's limit, Ampost checks it, and it is saved as a new draft (or queued).\n- **Account problem** (expired login, revoked access): asks a person to reconnect. When the account is reconnected, every post that failed on it in the last 7 days is retried.\n\nEvery event goes into a Google Sheet; Slack hears about anything a person must handle.\n\n### Setup\n1. Install the community node **n8n-nodes-ampost** (tested with 0.2.0), as in the [n8n guide](https://docs.n8n.io/integrations/community-nodes/installation/). The node is verified by n8n: on n8n Cloud, search for Ampost in the nodes panel and install it.\n2. Create an Ampost credential with an API key from [ampost.io](https://ampost.io/?ref=n8n) → Setup → API keys, with the `webhooks:write` scope.\n3. Add OpenAI, Google Sheets and Slack credentials; pick the sheet and the channel.\n4. Adjust **Settings**, then activate the workflow.",
+        "height": 1040,
+        "width": 600
+      },
+      "id": "about-this-workflow",
+      "name": "About this workflow",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -760,
+        -380
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### 1. Sort the failure\nChecks the event, skips repeats and decides: retry, rewrite, reconnect or a person.",
+        "height": 380,
+        "width": 1040,
+        "color": 7
+      },
+      "id": "section-sort-the-failure",
+      "name": "Section: Sort the failure",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -80,
+        -180
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### 2a. Retry later\nTemporary failures wait, then retry only that account.",
+        "height": 340,
+        "width": 480,
+        "color": 7
+      },
+      "id": "section-retry-later",
+      "name": "Section: Retry later",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1040,
+        -660
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### 2b. Rewrite the text\nOpenAI rewrites within the limit; Ampost checks it before it is saved.",
+        "height": 540,
+        "width": 1360,
+        "color": 7
+      },
+      "id": "section-rewrite-the-text",
+      "name": "Section: Rewrite the text",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1040,
+        -260
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### 2c. Retry after a reconnect\nPosts that failed on this account for login reasons in the last 7 days.",
+        "height": 340,
+        "width": 700,
+        "color": 7
+      },
+      "id": "section-retry-after-a-reconnect",
+      "name": "Section: Retry after a reconnect",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1040,
+        340
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### 3. Log and alert\nOne row per event in the sheet; Slack only when a person must act.",
+        "height": 380,
+        "width": 920,
+        "color": 7
+      },
+      "id": "section-log-and-alert",
+      "name": "Section: Log and alert",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        2480,
+        -180
+      ]
+    },
+    {
+      "parameters": {
+        "events": [
+          "post.platform.failed",
+          "account.needs_reconnect",
+          "account.disconnected",
+          "account.connected"
+        ]
+      },
+      "id": "ampost-event",
+      "name": "Ampost event",
+      "type": "n8n-nodes-ampost.ampostTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "credentials": {
+        "ampostApi": {
+          "id": "ampostApiCredential",
+          "name": "Ampost account"
+        }
+      },
+      "webhookId": "6f0a8c55-3c1e-4c4b-9d0e-6a4b1e7f2a10"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "maxRetries",
+              "name": "maxRetries",
+              "value": 2,
+              "type": "number"
+            },
+            {
+              "id": "retryAfterMinutes",
+              "name": "retryAfterMinutes",
+              "value": 30,
+              "type": "number"
+            },
+            {
+              "id": "saveFixesAs",
+              "name": "saveFixesAs",
+              "value": "draft",
+              "type": "string"
+            },
+            {
+              "id": "brandVoice",
+              "name": "brandVoice",
+              "value": "Friendly and practical. Plain words, no hype.",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "id": "settings",
+      "name": "Settings",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        220,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "\t// Check each Ampost event, skip repeats, and decide what to do with it.\n\t// The workflow's static data remembers events and recovery attempts for 7 days (active workflows only).\n\tconst memory = $getWorkflowStaticData('global');\n\tmemory.seen ??= {};\n\tmemory.attempts ??= {};\n\tconst now = Date.now();\n\tconst week = 7 * 24 * 60 * 60 * 1000;\n\tfor (const [key, at] of Object.entries(memory.seen)) if (now - at > week) delete memory.seen[key];\n\tfor (const [key, a] of Object.entries(memory.attempts)) if (now - a.at > week) delete memory.attempts[key];\n\n\t// Ampost error codes (platformPosts[].error.code).\n\tconst ACCOUNT = ['AUTH_EXPIRED', 'AUTH_REVOKED', 'TOKEN_EXPIRED', 'REFRESH_TOKEN_EXPIRED', 'NO_PAGE_ACCESS', 'PAGE_NOT_FOUND', 'PAGE_IDENTITY_CONFIRMATION_REQUIRED', 'CONNECTION_NOT_FOUND', 'PERMISSION_MISSING', 'ACCOUNT_SUSPENDED'];\n\tconst TEXT = ['CAPTION_TOO_LONG', 'TWEET_TOO_LONG', 'DUPLICATE_TWEET'];\n\tconst TEMPORARY = ['RATE_LIMITED', 'PLATFORM_ERROR', 'PUBLISH_FAILED', 'BROKER_ERROR', 'MEDIA_FETCH_FAILED', 'MEDIA_UPLOAD_FAILED', 'CHUNK_UPLOAD_FAILED', 'MEDIA_PROCESSING_FAILED', 'VIDEO_PROCESSING_FAILED'];\n\n\tconst out = [];\n\tfor (const [i, item] of $input.all().entries()) {\n\t\tconst e = item.json;\n\t\tconst settings = { maxRetries: Number(e.maxRetries ?? 2), retryAfterMinutes: Number(e.retryAfterMinutes ?? 30) };\n\t\t// Ignore anything that isn't an Ampost event (a test call, a broken body) and repeated deliveries.\n\t\tif (!e || typeof e.id !== 'string' || typeof e.type !== 'string' || !e.data) continue;\n\t\tif (memory.seen[e.id]) continue;\n\t\tmemory.seen[e.id] = now;\n\n\t\tconst base = { eventId: e.id, event: e.type, at: e.createdAt ?? new Date(now).toISOString(), saveFixesAs: e.saveFixesAs, brandVoice: e.brandVoice };\n\t\tif (e.type.startsWith('account.')) {\n\t\t\tconst account = e.data.account ?? {};\n\t\t\tif (!account.id) continue;\n\t\t\tconst who = { ...base, platform: account.platform ?? '', account: account.username ?? account.name ?? account.id, accountId: account.id };\n\t\t\tif (e.type === 'account.connected') out.push({ json: { ...who, route: 'recover', reason: 'Account reconnected', accountCodes: ACCOUNT }, pairedItem: { item: i } });\n\t\t\telse out.push({ json: { ...who, route: 'reconnect', reason: e.type === 'account.disconnected' ? 'Account disconnected' : 'Account needs reconnecting' }, pairedItem: { item: i } });\n\t\t\tcontinue;\n\t\t}\n\t\tif (e.type !== 'post.platform.failed') continue;\n\n\t\tconst post = e.data.post ?? {};\n\t\tconst pp = e.data.platformPost ?? {};\n\t\tif (!post.id || !pp.accountId) continue;\n\t\tconst error = pp.error ?? {};\n\t\tconst code = String(error.code ?? 'UNKNOWN');\n\t\tconst key = post.id + ':' + pp.accountId;\n\t\tconst tried = (memory.attempts[key] ??= { retries: 0, rewrites: 0, at: now });\n\t\ttried.at = now;\n\n\t\tlet route = 'person';\n\t\tlet reason = error.message || code;\n\t\tif (ACCOUNT.includes(code)) {\n\t\t\troute = 'reconnect';\n\t\t\treason = 'The account must be reconnected: ' + reason;\n\t\t} else if (TEXT.includes(code)) {\n\t\t\tif (tried.rewrites < 1) {\n\t\t\t\troute = 'rewrite';\n\t\t\t\ttried.rewrites += 1;\n\t\t\t} else reason = 'The rewritten text failed too: ' + reason;\n\t\t} else if (TEMPORARY.includes(code) || error.retryable === true) {\n\t\t\tif (tried.retries < settings.maxRetries) {\n\t\t\t\troute = 'retry';\n\t\t\t\ttried.retries += 1;\n\t\t\t} else reason = 'Still failing after ' + tried.retries + ' retries: ' + reason;\n\t\t}\n\n\t\tconst text = post.options?.[pp.platform]?.text ?? post.text ?? '';\n\t\tout.push({\n\t\t\tjson: {\n\t\t\t\t...base,\n\t\t\t\troute,\n\t\t\t\treason,\n\t\t\t\tcode,\n\t\t\t\tplatform: pp.platform ?? '',\n\t\t\t\taccount: pp.accountId,\n\t\t\t\taccountId: pp.accountId,\n\t\t\t\tplatformSetId: pp.platformSetId ?? null,\n\t\t\t\tpostId: post.id,\n\t\t\t\ttext,\n\t\t\t\tlinkUrl: post.linkUrl ?? null,\n\t\t\t\tmedia: (post.media ?? []).map((m) => ({ url: m.url, type: m.type, ...(m.altText ? { altText: m.altText } : {}) })),\n\t\t\t\tattempt: route === 'retry' ? tried.retries : undefined,\n\t\t\t\twaitMinutes: settings.retryAfterMinutes,\n\t\t\t},\n\t\t\tpairedItem: { item: i },\n\t\t});\n\t}\n\treturn out;"
+      },
+      "id": "classify-the-event",
+      "name": "Classify the event",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        440,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "retry",
+                    "leftValue": "={{ $json.route }}",
+                    "rightValue": "retry",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Retry"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "rewrite",
+                    "leftValue": "={{ $json.route }}",
+                    "rightValue": "rewrite",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Rewrite"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "recover",
+                    "leftValue": "={{ $json.route }}",
+                    "rightValue": "recover",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Recover"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "reconnect",
+                    "leftValue": "={{ $json.route }}",
+                    "rightValue": "reconnect",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Reconnect"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "person",
+                    "leftValue": "={{ $json.route }}",
+                    "rightValue": "person",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Person"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "route",
+      "name": "Route",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [
+        660,
+        -20
+      ]
+    },
+    {
+      "parameters": {
+        "amount": "={{ $json.waitMinutes }}",
+        "unit": "minutes"
+      },
+      "id": "wait-before-retrying",
+      "name": "Wait before retrying",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        1100,
+        -520
+      ],
+      "webhookId": "0b8f8f2e-58a4-4f43-9a51-2d6c0fb7a3c1"
+    },
+    {
+      "parameters": {
+        "operation": "retry",
+        "postId": "={{ $json.postId }}",
+        "accountIds": "={{ [$json.accountId] }}",
+        "idempotencyKey": "={{ $json.eventId }}"
+      },
+      "id": "retry-the-account",
+      "name": "Retry the account",
+      "type": "n8n-nodes-ampost.ampost",
+      "typeVersion": 1,
+      "position": [
+        1320,
+        -520
+      ],
+      "credentials": {
+        "ampostApi": {
+          "id": "ampostApiCredential",
+          "name": "Ampost account"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "url": "https://api.ampost.io/api/platforms",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "ampostApi",
+        "options": {}
+      },
+      "id": "get-platform-rules",
+      "name": "Get platform rules",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1100,
+        -100
+      ],
+      "credentials": {
+        "ampostApi": {
+          "id": "ampostApiCredential",
+          "name": "Ampost account"
+        }
+      },
+      "executeOnce": true,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "\t// The failed post plus this platform's text limit from Ampost's rules.\n\tconst event = $('Classify the event').item.json;\n\tconst rule = ($('Get platform rules').first().json.data ?? []).find((r) => r.platform === event.platform);\n\treturn { json: { ...event, maxLength: rule?.text?.maxLength ?? 280 } };"
+      },
+      "id": "write-the-limits",
+      "name": "Write the limits",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1320,
+        -100
+      ]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=A social media post failed to publish on {{ $json.platform }}. The platform said: {{ $json.reason }} ({{ $json.code }}).\n\nRewrite it so it publishes. Keep its meaning, language and any links or hashtags that matter.\n- At most {{ Math.floor($json.maxLength * 0.9) }} characters; never more than {{ $json.maxLength }}.\n- For a duplicate, say the same thing in new words.\n- Voice: {{ $json.brandVoice }}\n\nReply with the new text only.\n\nOriginal post:\n{{ $json.text }}"
+      },
+      "id": "rewrite-the-text",
+      "name": "Rewrite the text",
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.7,
+      "position": [
+        1540,
+        -100
+      ],
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "mode": "list",
+          "value": "gpt-5-mini"
+        },
+        "options": {}
+      },
+      "id": "openai-model",
+      "name": "OpenAI model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.2,
+      "position": [
+        1520,
+        120
+      ],
+      "credentials": {
+        "openAiApi": {
+          "id": "openAiCredential",
+          "name": "OpenAI account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "\t// A new post for the one account that failed, with the rewritten text cut to the limit at a word.\n\tconst event = $('Write the limits').item.json;\n\tlet text = String($json.text ?? '').trim().replace(/^\"(.*)\"$/s, '$1');\n\tconst chars = [...text];\n\tif (chars.length > event.maxLength) {\n\t\tconst cut = chars.slice(0, event.maxLength - 1).join('');\n\t\ttext = cut.slice(0, Math.max(cut.lastIndexOf(' '), 1)).trimEnd() + '…';\n\t}\n\tconst body = {\n\t\ttargets: [{ platformSetId: event.platformSetId, platforms: [event.platform] }],\n\t\ttext: text || event.text,\n\t\tmetadata: { source: 'n8n failed-post recovery', originalPostId: event.postId },\n\t};\n\tif (event.linkUrl) body.linkUrl = event.linkUrl;\n\tif (event.media.length) body.media = event.media;\n\tif (event.saveFixesAs === 'queue') body.useQueue = true;\n\treturn { json: { body, rewritten: Boolean(text) } };"
+      },
+      "id": "build-the-fixed-post",
+      "name": "Build the fixed post",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1760,
+        -100
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "validate",
+        "inputMode": "json",
+        "jsonBody": "={{ JSON.stringify($json.body) }}"
+      },
+      "id": "check-the-fix",
+      "name": "Check the fix",
+      "type": "n8n-nodes-ampost.ampost",
+      "typeVersion": 1,
+      "position": [
+        1980,
+        -100
+      ],
+      "credentials": {
+        "ampostApi": {
+          "id": "ampostApiCredential",
+          "name": "Ampost account"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "valid",
+              "leftValue": "={{ $json.valid === true && $('Build the fixed post').item.json.rewritten }}",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "does-the-fix-pass",
+      "name": "Does the fix pass?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        2200,
+        -100
+      ]
+    },
+    {
+      "parameters": {
+        "inputMode": "json",
+        "jsonBody": "={{ JSON.stringify($('Build the fixed post').item.json.body) }}"
+      },
+      "id": "save-the-fixed-post",
+      "name": "Save the fixed post",
+      "type": "n8n-nodes-ampost.ampost",
+      "typeVersion": 1,
+      "position": [
+        2200,
+        100
+      ],
+      "credentials": {
+        "ampostApi": {
+          "id": "ampostApiCredential",
+          "name": "Ampost account"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "operation": "getAll",
+        "limit": 100,
+        "filters": {
+          "platform": "={{ $json.platform }}"
+        }
+      },
+      "id": "get-recent-posts",
+      "name": "Get recent posts",
+      "type": "n8n-nodes-ampost.ampost",
+      "typeVersion": 1,
+      "position": [
+        1100,
+        500
+      ],
+      "credentials": {
+        "ampostApi": {
+          "id": "ampostApiCredential",
+          "name": "Ampost account"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "\t// Posts that failed on the reconnected account for a login reason in the last 7 days.\n\tconst event = $('Classify the event').first().json;\n\tconst since = Date.now() - 7 * 24 * 60 * 60 * 1000;\n\tconst out = [];\n\tfor (const [i, item] of $input.all().entries()) {\n\t\tconst post = item.json;\n\t\tconst pp = (post.platformPosts ?? []).find((p) => p.accountId === event.accountId && p.status === 'failed');\n\t\tif (!pp || !event.accountCodes.includes(pp.error?.code)) continue;\n\t\tif (Date.parse(pp.error?.timestamp ?? post.createdAt) < since) continue;\n\t\tout.push({ json: { ...event, postId: post.id, code: pp.error.code, reason: 'Retried after the account was reconnected' }, pairedItem: { item: i } });\n\t}\n\treturn out;"
+      },
+      "id": "pick-posts-to-retry",
+      "name": "Pick posts to retry",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1320,
+        500
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "retry",
+        "postId": "={{ $json.postId }}",
+        "accountIds": "={{ [$json.accountId] }}",
+        "idempotencyKey": "={{ $json.eventId + \":\" + $json.postId }}"
+      },
+      "id": "retry-on-the-account",
+      "name": "Retry on the account",
+      "type": "n8n-nodes-ampost.ampost",
+      "typeVersion": 1,
+      "position": [
+        1540,
+        500
+      ],
+      "credentials": {
+        "ampostApi": {
+          "id": "ampostApiCredential",
+          "name": "Ampost account"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "\t// One row per event, whichever branch it took. A failed call arrives with `error`.\n\tconst from = (name) => {\n\t\ttry {\n\t\t\treturn $(name).item.json;\n\t\t} catch {\n\t\t\treturn null;\n\t\t}\n\t};\n\tconst event = from('Pick posts to retry') ?? from('Classify the event') ?? {};\n\tconst fix = from('Build the fixed post');\n\tconst failed = $json.error ? (typeof $json.error === 'string' ? $json.error : JSON.stringify($json.error)) : null;\n\tlet action;\n\tlet needsPerson = false;\n\n\tif (failed) {\n\t\taction = 'Failed: ' + failed;\n\t\tneedsPerson = true;\n\t} else if (event.route === 'retry' || event.route === 'recover') {\n\t\tconst pp = ($json.platformPosts ?? []).find((p) => p.accountId === event.accountId);\n\t\taction = 'Retried (attempt ' + (event.attempt ?? 1) + '): ' + (pp?.status ?? $json.status ?? 'sent');\n\t} else if (event.route === 'rewrite' && $json.id && $json.status) {\n\t\taction = 'Rewritten and saved as a new post (' + $json.status + ', ' + $json.id + ')';\n\t} else if (event.route === 'rewrite') {\n\t\tconst errors = [...($json.errors ?? []), ...($json.targets ?? []).flatMap((t) => t.errors ?? [])];\n\t\taction = fix?.rewritten === false ? 'The AI wrote no text' : 'The rewrite did not pass Ampost: ' + (errors.map((e) => e.message).join('; ') || 'unknown');\n\t\tneedsPerson = true;\n\t} else {\n\t\taction = event.route === 'reconnect' ? 'Reconnect the account in Ampost: https://ampost.io/app' : 'Check it in Ampost: https://ampost.io/app';\n\t\tneedsPerson = true;\n\t}\n\n\treturn {\n\t\tjson: {\n\t\t\ttime: event.at,\n\t\t\tevent: event.event,\n\t\t\tplatform: event.platform,\n\t\t\taccount: event.account,\n\t\t\tpostId: event.postId ?? '',\n\t\t\tcode: event.code ?? '',\n\t\t\treason: event.reason,\n\t\t\taction,\n\t\t\tneedsPerson,\n\t\t},\n\t};"
+      },
+      "id": "write-the-log-row",
+      "name": "Write the log row",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2540,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "",
+          "mode": "list",
+          "cachedResultName": ""
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Sheet1"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {},
+          "matchingColumns": [],
+          "schema": []
+        },
+        "options": {}
+      },
+      "id": "log-to-google-sheets",
+      "name": "Log to Google Sheets",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        2760,
+        0
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "googleSheetsCredential",
+          "name": "Google Sheets account"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "needs-person",
+              "leftValue": "={{ $('Write the log row').item.json.needsPerson }}",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "needs-a-person",
+      "name": "Needs a person?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        2980,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "value": "",
+          "mode": "list"
+        },
+        "text": "={{ (r => `:warning: ${r.reason}\\n*${r.platform}* ${r.account}${r.postId ? ' · post ' + r.postId : ''}\\n${r.action}`)($('Write the log row').item.json) }}",
+        "otherOptions": {}
+      },
+      "id": "alert-in-slack",
+      "name": "Alert in Slack",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.3,
+      "position": [
+        3200,
+        -20
+      ],
+      "credentials": {
+        "slackApi": {
+          "id": "slackCredential",
+          "name": "Slack account"
+        }
+      },
+      "webhookId": "3a6f1f0d-9b27-4f6e-8d55-1c7a2e9b4d20"
+    }
+  ],
+  "connections": {
+    "Ampost event": {
+      "main": [
+        [
+          {
+            "node": "Settings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Settings": {
+      "main": [
+        [
+          {
+            "node": "Classify the event",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Classify the event": {
+      "main": [
+        [
+          {
+            "node": "Route",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Route": {
+      "main": [
+        [
+          {
+            "node": "Wait before retrying",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Get platform rules",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Get recent posts",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Write the log row",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Write the log row",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait before retrying": {
+      "main": [
+        [
+          {
+            "node": "Retry the account",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Retry the account": {
+      "main": [
+        [
+          {
+            "node": "Write the log row",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Write the log row",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get platform rules": {
+      "main": [
+        [
+          {
+            "node": "Write the limits",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Write the log row",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Write the limits": {
+      "main": [
+        [
+          {
+            "node": "Rewrite the text",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenAI model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Rewrite the text",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Rewrite the text": {
+      "main": [
+        [
+          {
+            "node": "Build the fixed post",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Write the log row",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build the fixed post": {
+      "main": [
+        [
+          {
+            "node": "Check the fix",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check the fix": {
+      "main": [
+        [
+          {
+            "node": "Does the fix pass?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Write the log row",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Does the fix pass?": {
+      "main": [
+        [
+          {
+            "node": "Save the fixed post",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Write the log row",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save the fixed post": {
+      "main": [
+        [
+          {
+            "node": "Write the log row",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Write the log row",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get recent posts": {
+      "main": [
+        [
+          {
+            "node": "Pick posts to retry",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Write the log row",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Pick posts to retry": {
+      "main": [
+        [
+          {
+            "node": "Retry on the account",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Retry on the account": {
+      "main": [
+        [
+          {
+            "node": "Write the log row",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Write the log row",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Write the log row": {
+      "main": [
+        [
+          {
+            "node": "Log to Google Sheets",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Log to Google Sheets": {
+      "main": [
+        [
+          {
+            "node": "Needs a person?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Needs a person?": {
+      "main": [
+        [
+          {
+            "node": "Alert in Slack",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {},
+  "meta": {
+    "templateCredsSetupCompleted": false
+  }
+}

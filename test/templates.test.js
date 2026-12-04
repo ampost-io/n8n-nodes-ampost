@@ -52,6 +52,22 @@ for (const file of files) {
 		const working = workflow.nodes.length - stickies.length;
 		if (working >= 4) assert.ok(stickies.length >= 2, 'section notes group the nodes');
 
+		// No note covers part of a node: a section note holds its nodes whole, and the overview none.
+		const box = (node) => {
+			const [x, y] = node.position;
+			const { width = 100, height = 100 } = node.type === 'n8n-nodes-base.stickyNote' ? node.parameters : {};
+			return { left: x, top: y, right: x + width, bottom: y + height };
+		};
+		for (const sticky of stickies) {
+			const n = box(sticky);
+			for (const node of workflow.nodes.filter((candidate) => candidate.type !== 'n8n-nodes-base.stickyNote')) {
+				const b = box(node);
+				const apart = b.right <= n.left || b.left >= n.right || b.bottom <= n.top || b.top >= n.bottom;
+				const inside = b.left >= n.left && b.right <= n.right && b.top >= n.top && b.bottom <= n.bottom;
+				assert.ok(apart || (inside && sticky !== stickies[0]), `${sticky.name} overlaps ${node.name}`);
+			}
+		}
+
 		const ampostNodes = workflow.nodes.filter((node) => descriptions[node.type]);
 		assert.ok(ampostNodes.length > 0, 'uses the Ampost node');
 		for (const node of ampostNodes) {
