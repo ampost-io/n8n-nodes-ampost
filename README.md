@@ -153,6 +153,7 @@ Ampost credential in the Ampost nodes. Each workflow has a note with its setup s
 | [`ai-post-with-approval.json`](templates/ai-post-with-approval.json) | OpenAI writes a weekly post, Slack asks for approval, then Ampost publishes or deletes the draft |
 | [`youtube-cross-post.json`](templates/youtube-cross-post.json) | Announce each new video of a YouTube channel on your other accounts |
 | [`post-failure-alerts.json`](templates/post-failure-alerts.json) | Send a Slack message when a post fails or an account needs reconnecting |
+| [`recover-failed-posts.json`](templates/recover-failed-posts.json) | When a post fails: retry temporary errors, have OpenAI rewrite text the platform refused, retry an account's failed posts once it is reconnected; log every event in Google Sheets and alert Slack when a person must act |
 
 Step-by-step guides: [ampost.io/how-to](https://ampost.io/how-to?ref=github).
 
