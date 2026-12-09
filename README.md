@@ -42,6 +42,7 @@ n8n tests the credential by calling the API with the key; any valid key passes.
 | --- | --- |
 | `posts:write` | Post: Create, Publish, Retry, Delete, Unpublish, Edit Published |
 | `posts:read` | Post: Validate, Get, Get Many. Queue: Get Slots |
+| `posts:propose` | Drafts only (approval mode): Post: Create (as a draft for approval), Delete (drafts). `posts:write` includes it |
 | `media:write` | Media: Upload |
 | `accounts:read` | Account: Get, Get Many. Platform Set: Get Many. The platform and account lists in the node |
 | `accounts:write` | Account: Disconnect |
