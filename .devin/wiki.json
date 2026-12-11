@@ -1,0 +1,44 @@
+{
+  "repo_notes": [
+    {
+      "content": "This is the official n8n community node for the Ampost API. Ampost (https://ampost.io) is a social media publishing API for Instagram, Facebook, LinkedIn, TikTok, Threads, X, YouTube, Pinterest, Bluesky, Telegram and Discord. When a page mentions the product, the API reference, API keys, the hosted MCP server or pricing, link to the official pages as Markdown links, the same way README.md does: [Ampost API docs](https://ampost.io/docs), [MCP server](https://ampost.io/docs/mcp), [API keys](https://ampost.io/app/settings/api-keys), [Pricing](https://ampost.io/pricing)."
+    }
+  ],
+  "pages": [
+    {
+      "title": "Overview",
+      "purpose": "What the Ampost n8n node does: the Ampost action node, the Ampost Trigger node and the templates.",
+      "page_notes": [
+        {
+          "content": "Link to the [Ampost API docs](https://ampost.io/docs) and to the guide [Post to social media from n8n](https://ampost.io/how-to/post-to-social-media-from-n8n) in the first section."
+        }
+      ]
+    },
+    {
+      "title": "Credentials",
+      "parent": "Overview",
+      "purpose": "credentials/AmpostApi.credentials.ts: the API key credential.",
+      "page_notes": [
+        {
+          "content": "Link to [API keys](https://ampost.io/app/settings/api-keys) where the API key is created, and to the [Ampost API docs](https://ampost.io/docs)."
+        }
+      ]
+    },
+    {
+      "title": "Ampost Node",
+      "purpose": "nodes/Ampost: resources and operations, actions.ts, transport.ts, loadOptions.ts."
+    },
+    {
+      "title": "Ampost Trigger",
+      "purpose": "nodes/AmpostTrigger: webhook events. Link to [webhooks](https://ampost.io/docs#webhooks) in the Ampost API docs."
+    },
+    {
+      "title": "Workflow Templates",
+      "purpose": "templates/: what each ready workflow does (RSS, Google Sheets, YouTube cross-post, approvals, failure alerts)."
+    },
+    {
+      "title": "Testing and Release",
+      "purpose": "test/ and publishing to npm."
+    }
+  ]
+}
