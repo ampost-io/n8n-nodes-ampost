@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.1
+
+- TikTok is live on Ampost: the README and node texts no longer call it coming soon. New template:
+  recover failed posts.
+
 ## 0.2.0
 
 - Every per-platform option of the API now has its own field under **Platform Options**, so none
