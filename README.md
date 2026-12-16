@@ -183,7 +183,7 @@ verified community nodes) once the repo variable `NPM_PUBLISH_ENABLED` is `true`
 
 - [API docs](https://ampost.io/docs?ref=github)
 - [n8n how-to](https://ampost.io/how-to/post-to-social-media-from-n8n?ref=github)
-- [Node.js SDK](https://github.com/ampost-io/ampost-node), [Python SDK](https://github.com/ampost-io/ampost-python) and [Ruby SDK](https://github.com/ampost-io/ampost-ruby)
+- [Node.js SDK](https://github.com/ampost-io/ampost-node), [Python SDK](https://github.com/ampost-io/ampost-python), [Ruby SDK](https://github.com/ampost-io/ampost-ruby) and [Go SDK](https://github.com/ampost-io/ampost-go)
 - [Pricing](https://ampost.io/pricing?ref=github)
 
 ## License
