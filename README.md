@@ -1,8 +1,8 @@
 # n8n-nodes-ampost
 
 [n8n](https://n8n.io) nodes for [Ampost](https://ampost.io?ref=github): publish, schedule and track
-social media posts on Instagram, Facebook, Threads, X, YouTube, Pinterest, Bluesky, Telegram and
-Discord from your workflows.
+social media posts on Instagram, Facebook, Threads, TikTok, X, YouTube, Pinterest, Bluesky, Telegram
+and Discord from your workflows.
 
 - **Ampost** node: create, validate, publish and manage posts, upload media, read accounts, queue
   slots and analytics. It can also be used as a tool by n8n's AI Agent.
