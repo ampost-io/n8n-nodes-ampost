@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.2.2
 
 - Post **Delete** is now named **Discard** (Discard an unpublished post), after the API's
   `posts_discard`. Saved workflows keep working: the stored operation value is still `delete`.
