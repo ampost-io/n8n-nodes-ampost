@@ -40,9 +40,9 @@ n8n tests the credential by calling the API with the key; any valid key passes.
 
 | Scope | Needed for |
 | --- | --- |
-| `posts:write` | Post: Create, Publish, Retry, Delete, Unpublish, Edit Published |
+| `posts:write` | Post: Create, Publish, Retry, Discard, Unpublish, Edit Published |
 | `posts:read` | Post: Validate, Get, Get Many. Queue: Get Slots |
-| `posts:propose` | Drafts only (approval mode): Post: Create (as a draft for approval), Delete (drafts). `posts:write` includes it |
+| `posts:propose` | Drafts only (approval mode): Post: Create (as a draft for approval), Discard (drafts). `posts:write` includes it |
 | `media:write` | Media: Upload |
 | `accounts:read` | Account: Get, Get Many. Platform Set: Get Many. The platform and account lists in the node |
 | `accounts:write` | Account: Disconnect |
@@ -62,7 +62,7 @@ and are not accepted by the REST API.
 | Post | Get Many | List posts, with filters for status, platform, platform set and text |
 | Post | Publish | Publish a draft or a scheduled post now |
 | Post | Retry | Publish again to the accounts that failed |
-| Post | Delete | Discard a post that was not published |
+| Post | Discard | Discard a post that was not published (formerly named Delete; saved workflows keep working) |
 | Post | Unpublish | Delete a published post from the platforms (all accounts, or the ones you pick). Instagram and TikTok have no delete API: those accounts keep it, with `notice` saying so |
 | Post | Edit Published | Replace a published post's text on the platforms (all accounts, or the ones you pick); media and links stay. Instagram, Threads, TikTok, Bluesky and X have no edit API: those accounts keep their text, with `notice` saying so |
 | Account | Get | A connected account with its health (`canPost`, `needsReconnect`, issues) |

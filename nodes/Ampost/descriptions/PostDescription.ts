@@ -28,10 +28,11 @@ export const postOperations: INodeProperties[] = [
 				action: 'Create a post',
 			},
 			{
-				name: 'Delete',
+				// The value stays 'delete': saved workflows store it (the API operation is now posts_discard).
+				name: 'Discard',
 				value: 'delete',
 				description: 'Discard a post that was not published (use Unpublish for a published one)',
-				action: 'Delete a post',
+				action: 'Discard an unpublished post',
 			},
 			{
 				name: 'Edit Published',

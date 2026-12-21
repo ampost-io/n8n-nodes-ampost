@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Post **Delete** is now named **Discard** (Discard an unpublished post), after the API's
+  `posts_discard`. Saved workflows keep working: the stored operation value is still `delete`.
+
 ## 0.2.1
 
 - TikTok is live on Ampost: the README and node texts no longer call it coming soon. New template:

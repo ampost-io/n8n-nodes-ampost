@@ -327,6 +327,15 @@ test('post operations call the right endpoints', async () => {
 	assert.equal(ctx.requests[5].headers['Idempotency-Key'], undefined);
 });
 
+test('post Discard keeps the stored operation value delete, so saved workflows keep working', () => {
+	const operation = new Ampost().description.properties.find(
+		(p) => p.name === 'operation' && p.displayOptions?.show?.resource?.includes('post'),
+	);
+	const discard = operation.options.find((o) => o.value === 'delete');
+	assert.equal(discard.name, 'Discard');
+	assert.equal(discard.action, 'Discard an unpublished post');
+});
+
 test('account disconnect deletes the account', async () => {
 	const ctx = createContext({
 		params: { accountId: 'a/1' },
