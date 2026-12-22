@@ -42,7 +42,7 @@ export class Ampost implements INodeType {
 		version: 1,
 		subtitle: '={{$parameter["operation"] + ": " + $parameter["resource"]}}',
 		description:
-			'Publish and schedule posts on Instagram, TikTok, Threads, X, YouTube and more with one API',
+			'Publish and schedule posts on Instagram, LinkedIn, TikTok, Threads, X, YouTube and more with one API',
 		defaults: { name: 'Ampost' },
 		usableAsTool: true,
 		inputs: [NodeConnectionTypes.Main],
