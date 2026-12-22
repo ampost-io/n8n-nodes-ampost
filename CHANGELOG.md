@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.3
+
+- LinkedIn is live on Ampost (personal profiles, not Company Pages): the README and package description name it.
+  No change to the nodes' operations.
+
 ## 0.2.2
 
 - Post **Delete** is now named **Discard** (Discard an unpublished post), after the API's
