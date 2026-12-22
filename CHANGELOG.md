@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.2.4
 
 - The node description and the package keywords name LinkedIn. No change to the nodes' operations.
 
