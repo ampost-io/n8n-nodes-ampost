@@ -1,9 +1,10 @@
 # Changelog
 
-## Unreleased
+## 0.2.2
 
 - Post **Delete** is now named **Discard** (Discard an unpublished post), after the API's
   `posts_discard`. Saved workflows keep working: the stored operation value is still `delete`.
+- The node description names Threads instead of LinkedIn, which is not live on Ampost yet.
 
 ## 0.2.1
 
