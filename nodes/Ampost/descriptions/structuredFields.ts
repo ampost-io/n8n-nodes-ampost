@@ -145,7 +145,7 @@ function userTagsProperty(base: Base): INodeProperties {
 						type: 'string',
 						default: '',
 						placeholder: '0.5',
-						description: 'From the left, 0-1. Required on images, empty on reels.',
+						description: 'From the left, 0-1. Required on images, empty on videos.',
 					},
 					{
 						displayName: 'Y',
@@ -153,7 +153,7 @@ function userTagsProperty(base: Base): INodeProperties {
 						type: 'string',
 						default: '',
 						placeholder: '0.5',
-						description: 'From the top, 0-1. Required on images, empty on reels.',
+						description: 'From the top, 0-1. Required on images, empty on videos.',
 					},
 					{
 						displayName: 'Media Index',

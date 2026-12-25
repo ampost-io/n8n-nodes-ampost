@@ -75,7 +75,7 @@ const FIELDS: PlatformField[] = [
 		label: 'Placement',
 		kind: { options: ['feed', 'story', 'reel', 'carousel'] },
 		description:
-			'Where the post appears. When not set: one image is feed, 2+ images are a carousel, one video is a reel. A story disappears after 24 hours.',
+			'Where the post appears. When not set: one image is feed, 2+ images, videos or both are a carousel, one video is a reel. A story disappears after 24 hours.',
 	},
 	{
 		platform: 'instagram',
@@ -371,7 +371,7 @@ const FIELDS: PlatformField[] = [
 		label: 'User Tags',
 		kind: 'userTags',
 		description:
-			'People tagged, up to 20 per media item. X and Y (0-1 from the top left) are required on images, optional on stories, none on reels.',
+			'People tagged, up to 20 per media item. X and Y (0-1 from the top left) are required on images, optional on stories, none on videos (reels, carousel videos).',
 	},
 	{
 		platform: 'discord',
